@@ -47,3 +47,13 @@ def test_wysyla_post_z_danymi():
 
     assert odebrane["metoda"] == "POST"
     assert "data=" in odebrane["cialo"]
+
+
+def test_429_czeka_tyle_ile_kaze_serwer():
+    odpowiedzi = iter([httpx.Response(429, headers={"Retry-After": "30"}),
+                       httpx.Response(429, headers={"Retry-After": "9999"}), httpx.Response(200, text="ok")])
+    klient = httpx.Client(transport=httpx.MockTransport(lambda r: next(odpowiedzi)))
+    przerwy = []
+
+    assert pobierz(klient, "https://x.test", czekaj=przerwy.append).text == "ok"
+    assert przerwy == [30, 120]  # druga przerwa przycieta do limitu

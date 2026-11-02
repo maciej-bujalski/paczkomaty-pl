@@ -6,6 +6,7 @@ from collections.abc import Callable
 import httpx
 
 PROBY = 4
+MAX_PRZERWA_S = 120  # gorny limit dla Retry-After, zeby jeden serwer nie zablokowal workflow na godzine
 
 
 class BladPobierania(Exception):
@@ -23,8 +24,10 @@ def pobierz(
     """Zapytanie z ponawianiem bledow sieci i serwera: 4 proby, przerwy 1 s, 2 s, 4 s.
 
     Bledy 4xx (poza 429 "za duzo zapytan") nie sa ponawiane: zle zapytanie nie naprawi sie samo.
+    Przy 429 czekamy tyle, ile podaje serwer w naglowku Retry-After (do MAX_PRZERWA_S).
     """
     for proba in range(PROBY):
+        przerwa = 2**proba
         try:
             odp = klient.request(metoda, url, params=params, data=dane)
         except httpx.TransportError as e:
@@ -35,6 +38,8 @@ def pobierz(
             if odp.is_client_error and odp.status_code != 429:
                 raise BladPobierania(f"{url}: HTTP {odp.status_code}")
             blad = f"HTTP {odp.status_code}"
+            if odp.status_code == 429 and odp.headers.get("Retry-After", "").isdigit():
+                przerwa = min(int(odp.headers["Retry-After"]), MAX_PRZERWA_S)
         if proba < PROBY - 1:
-            czekaj(2**proba)
+            czekaj(przerwa)
     raise BladPobierania(f"{url}: {blad} (po {PROBY} probach)")
