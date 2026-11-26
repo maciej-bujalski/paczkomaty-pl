@@ -80,7 +80,7 @@ jobs:
           GH_TOKEN: ${{ secrets.DANE_TOKEN }}
         run: |
           dzis=$(date -u +%F)
-          gh release upload zrzuty -R "$DANE_REPO" --clobber \
+          bash "$GITHUB_WORKSPACE/scripts/wgraj.sh" zrzuty -R "$DANE_REPO" --clobber \
             "data/zrzuty/inpost_${dzis}.parquet" "data/zrzuty/inpost_${dzis}_jakosc.json" data/zrzuty/zmiany.parquet
 
       - name: Zrodla (ludnosc Kontur, OSM) z prywatnego repo
@@ -100,7 +100,7 @@ jobs:
         if: steps.token.outputs.jest == 'tak'
         env:
           GH_TOKEN: ${{ secrets.DANE_TOKEN }}
-        run: gh release upload zrodla -R "$DANE_REPO" --clobber data/zrodla/*.parquet
+        run: bash "$GITHUB_WORKSPACE/scripts/wgraj.sh" zrodla -R "$DANE_REPO" --clobber data/zrodla/*.parquet
 
       - name: Zapis agregatow dla aplikacji (wydanie "dane")
         if: steps.token.outputs.jest == 'tak'
@@ -110,6 +110,6 @@ jobs:
           gh release view dane > /dev/null 2>&1 || gh release create dane --title "Dane" \
             --notes "Agregaty aktualizowane automatycznie (bez pojedynczych punktow z API InPost)."
           cd data/agregaty
-          gh release upload dane --clobber stan_dzienny.parquet zmiany_dzienne.parquet heksagony.parquet \
+          bash "$GITHUB_WORKSPACE/scripts/wgraj.sh" dane --clobber stan_dzienny.parquet zmiany_dzienne.parquet heksagony.parquet \
             powiaty.parquet wojewodztwa.parquet powiaty_mapa.geojson model_heksagony.parquet \
             metryki_modelu.json rekomendacje.parquet walidacja_lokalizacji.json
